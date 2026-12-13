@@ -101,7 +101,8 @@ input[type=range]{width:100%;accent-color:var(--gold);height:34px}
 .bgbox h3{margin:0 0 4px;font-size:17px}
 .bgbox p{margin:0 0 10px;color:var(--mut);font-size:14px}
 .rmv{background:var(--lime);color:#13310f;width:100%}
-.tools{display:none;margin-top:12px}
+.tools{display:none;margin-top:12px;background:#0b2e17;border:2px solid var(--lime);border-radius:16px;padding:12px}
+.leg{margin:10px 0 0;font-size:14px;color:var(--ink)}
 .tools.on{display:block}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:#06210f;padding:5px;border-radius:14px}
 .seg button{min-height:48px;font-size:15px;padding:6px;border-radius:10px;background:transparent}
@@ -116,6 +117,19 @@ input[type=range]{width:100%;accent-color:var(--gold);height:34px}
   <div class="face" id="face"><span>seu rosto aqui</span></div>
   <div class="brush" id="brush"></div>
   <div class="tip" id="tip" style="opacity:0">Coloque o rosto <b>dentro do tracejado</b>. <b>Arraste com 1 dedo</b> para mover e <b>abra ou feche 2 dedos</b> para aumentar ou diminuir</div>
+</div>
+<div class="tools" id="tools">
+  <div class="seg" id="seg">
+    <button type="button" data-m="move" aria-pressed="true">Ver resultado</button>
+    <button type="button" data-m="erase" aria-pressed="false">Apagar</button>
+    <button type="button" data-m="restore" aria-pressed="false">Devolver</button>
+  </div>
+  <p class="leg" id="leg">Toque em <b>Apagar</b> e passe o dedo no que deve sair. O que fica <b style="color:#ff5a5a">vermelho</b> sai da foto. <b>Devolver</b> traz de volta.</p>
+  <label class="bs">Tamanho do pincel <input type="range" id="bsz" min="15" max="120" value="45"></label>
+  <div class="row">
+    <button class="ghost" id="undo" type="button" disabled>Desfazer</button>
+    <button class="ghost" id="orig" type="button">Voltar ao fundo original</button>
+  </div>
 </div>
 <div class="ctl">
   <button type="button" id="zout" aria-label="Diminuir foto" disabled>−</button>
@@ -133,19 +147,6 @@ input[type=range]{width:100%;accent-color:var(--gold);height:34px}
   <p>Tira o fundo da sua foto e coloca a floresta encantada atrás. Funciona melhor em foto de rosto e ombros.</p>
   <button class="btn rmv" id="rmv" type="button" disabled>Remover fundo da foto</button>
   <div class="prog" id="prog">Preparando… na primeira vez pode levar alguns segundos.</div>
-  <div class="tools" id="tools">
-    <p style="margin:0 0 8px;color:var(--mut);font-size:14px">Ficou algum pedaço errado? Escolha <b>Apagar</b> ou <b>Devolver</b> e passe o dedo na foto.</p>
-    <div class="seg" id="seg">
-      <button type="button" data-m="move" aria-pressed="true">Mover</button>
-      <button type="button" data-m="erase" aria-pressed="false">Apagar</button>
-      <button type="button" data-m="restore" aria-pressed="false">Devolver</button>
-    </div>
-    <label class="bs">Pincel <input type="range" id="bsz" min="15" max="120" value="50"></label>
-    <div class="row">
-      <button class="ghost" id="undo" type="button" disabled>Desfazer</button>
-      <button class="ghost" id="orig" type="button">Voltar ao fundo original</button>
-    </div>
-  </div>
 </div>
 
 <style>
@@ -160,7 +161,8 @@ input[type=range]{width:100%;accent-color:var(--gold);height:34px}
 footer{margin-top:16px;font-size:13px;color:var(--mut);text-align:center}
 </style>
 <div class="step"><b>4</b>Baixe e troque sua foto de perfil</div>
-<button class="dl" id="dl" type="button" disabled>Baixar minha foto</button>
+<button class="dl" id="dl" type="button" disabled>Salvar minha foto</button>
+<p class="note" id="dlnote" style="margin-top:8px">No iPhone, toque em <b>Salvar imagem</b> na tela que abrir, e a foto vai direto para a galeria.</p>
 <div id="out">
   <img id="res" alt="Sua foto com a moldura">
   <p>Se o download não começou, <b>toque e segure</b> na imagem e escolha <b>Salvar imagem</b>.</p>
@@ -306,11 +308,24 @@ function photo(c, scale) {
   const w = src.width * base * z, h = src.height * base * z;
   c.drawImage(useCut ? cut : src, C - w / 2 + ox, C - h / 2 + oy, w, h);
 }
+let red = null;
+function editView(c) {
+  c.fillStyle = '#222'; c.fillRect(0, 0, S, S);
+  const w = src.width * base * z, h = src.height * base * z, x = C - w / 2 + ox, y = C - h / 2 + oy;
+  c.drawImage(src, x, y, w, h);
+  if (!red) { red = document.createElement('canvas'); }
+  if (red.width !== src.width || red.height !== src.height) { red.width = src.width; red.height = src.height; }
+  const r = red.getContext('2d');
+  r.globalCompositeOperation = 'copy'; r.fillStyle = 'rgba(255,40,40,.62)'; r.fillRect(0, 0, red.width, red.height);
+  r.globalCompositeOperation = 'destination-out'; r.drawImage(mask, 0, 0); r.globalCompositeOperation = 'source-over';
+  c.drawImage(red, x, y, w, h);
+}
 function render(c, m, scale = 1) {
   c.save(); c.setTransform(scale, 0, 0, scale, 0, 0); c.clearRect(0, 0, S, S);
-  photo(c, scale); MODELS[m].fn(c); c.restore();
+  if (c === ctx && useCut && mode !== 'move') editView(c); else { photo(c, scale); MODELS[m].fn(c); }
+  c.restore();
 }
-let tq; function thumbs() { clearTimeout(tq); tq = setTimeout(() => tcs.forEach((t, i) => render(t.getContext('2d'), i, 360 / S)), 60); }
+let tq; function thumbs() { if (src) prepFile(); clearTimeout(tq); tq = setTimeout(() => tcs.forEach((t, i) => render(t.getContext('2d'), i, 360 / S)), 60); }
 function draw() { render(ctx, model); thumbs(); }
 
 /* ---------- carrossel de modelos ---------- */
@@ -449,7 +464,7 @@ $('rmv').addEventListener('click', async () => {
     const mc = mask.getContext('2d'); mc.filter = 'blur(2px)'; mc.drawImage(m, 0, 0, src.width, src.height); mc.filter = 'none';
     cut = document.createElement('canvas'); cut.width = src.width; cut.height = src.height;
     rebuildCut(); useCut = true; undoStack.length = 0; $('undo').disabled = true;
-    setTools(true); prog.style.display = 'none'; draw();
+    setTools(true); prog.style.display = 'none'; draw(); stage.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) {
     prog.textContent = 'Não foi possível remover o fundo neste aparelho. Você ainda pode usar a foto normal.';
   }
@@ -458,6 +473,9 @@ $('rmv').addEventListener('click', async () => {
 function setMode(m) {
   mode = m; document.querySelectorAll('#seg button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
   stage.classList.toggle('paint', m !== 'move');
+  $('ring').classList.toggle('off', m !== 'move' || !$('circ').checked);
+  $('face').classList.toggle('on', m === 'move' && !!src && $('fg').checked);
+  if (src) { render(ctx, model); if (m !== 'move') stage.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
 }
 $('seg').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); });
 $('orig').addEventListener('click', () => { useCut = false; setTools(false); draw(); });
@@ -482,15 +500,32 @@ function paint(p) {
   rebuildCut(); render(ctx, model);
 }
 
-/* ---------- baixar ---------- */
-$('dl').addEventListener('click', () => {
-  render(ctx, model);
-  cv.toBlob(b => {
-    const url = URL.createObjectURL(b), res = $('res');
-    res.src = url; $('out').style.display = 'block';
-    try { const a = document.createElement('a'); a.href = url; a.download = 'sonho-de-natal-' + (model + 1) + '.png'; document.body.appendChild(a); a.click(); a.remove(); } catch (_) {}
-    res.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }, 'image/png');
+/* ---------- salvar ---------- */
+let ready_file = null, rf;
+function prepFile() {
+  clearTimeout(rf); ready_file = null;
+  rf = setTimeout(() => {
+    const t = document.createElement('canvas'); t.width = t.height = S; render(t.getContext('2d'), model);
+    t.toBlob(b => { ready_file = new File([b], 'sonho-de-natal.png', { type: 'image/png' }); }, 'image/png');
+  }, 250);
+}
+const canShareFiles = (() => { try { return !!(navigator.canShare && navigator.canShare({ files: [new File([new Blob(['x'], { type: 'image/png' })], 'a.png', { type: 'image/png' })] })); } catch (_) { return false; } })();
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (!isIOS) $('dlnote').textContent = 'A foto vai para a pasta Downloads e aparece na galeria do celular.';
+function showResult(file) {
+  const res = $('res'); res.src = URL.createObjectURL(file); $('out').style.display = 'block';
+  res.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+$('dl').addEventListener('click', async () => {
+  if (useCut && mode !== 'move') setMode('move');
+  let file = ready_file;
+  if (!file) { const t = document.createElement('canvas'); t.width = t.height = S; render(t.getContext('2d'), model); file = await new Promise(r => t.toBlob(b => r(new File([b], 'sonho-de-natal.png', { type: 'image/png' })), 'image/png')); }
+  if (isIOS && canShareFiles) {
+    try { await navigator.share({ files: [file] }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(file);
+  try { const a = document.createElement('a'); a.href = url; a.download = 'sonho-de-natal.png'; document.body.appendChild(a); a.click(); a.remove(); } catch (_) {}
+  showResult(file);
 });
 
 let n = 0; const ready = () => { if (++n >= 3) document.fonts.load(F(900, 60)).then(draw, draw); };
