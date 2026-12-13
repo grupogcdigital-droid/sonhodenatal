@@ -133,7 +133,7 @@ input[type=range]{width:100%;accent-color:var(--gold);height:34px}
 </div>
 <div class="ctl">
   <button type="button" id="zout" aria-label="Diminuir foto" disabled>−</button>
-  <div class="mid"><input type="range" id="zm" min="0.5" max="4" step="0.01" value="1" aria-label="Tamanho da foto" disabled>Tamanho da foto</div>
+  <div class="mid"><input type="range" id="zm" min="0.15" max="8" step="0.01" value="1" aria-label="Tamanho da foto" disabled>Tamanho da foto</div>
   <button type="button" id="zin" aria-label="Aumentar foto" disabled>+</button>
 </div>
 <div class="row" style="align-items:center">
@@ -304,7 +304,7 @@ function photo(c, scale) {
     if (scale === 1) { shadowText(c, 'TOQUE AQUI PARA', C, 150, F(900, 52), '#fff'); shadowText(c, 'ESCOLHER SUA FOTO', C, 208, F(900, 52), '#fff'); }
     return;
   }
-  if (useCut || z < 1) c.drawImage(bg, 0, 0, S, S);
+  c.drawImage(bg, 0, 0, S, S);
   const w = src.width * base * z, h = src.height * base * z;
   c.drawImage(useCut ? cut : src, C - w / 2 + ox, C - h / 2 + oy, w, h);
 }
@@ -376,14 +376,9 @@ function onPick(e) {
 }
 fileIn.addEventListener('change', onPick); $('cam').addEventListener('change', onPick);
 
-function clamp() {
-  if (!src) return;
-  const w = src.width * base * z, h = src.height * base * z;
-  const mx = Math.abs(w - S) / 2 + (z < 1 ? 0 : 0), my = Math.abs(h - S) / 2;
-  ox = Math.min(mx, Math.max(-mx, ox)); oy = Math.min(my, Math.max(-my, oy));
-}
+function clamp() { /* posição livre: sem limites */ }
 function zoomAt(nz, px = C, py = C) {
-  nz = Math.min(4, Math.max(0.5, nz)); const r = nz / z;
+  nz = Math.min(8, Math.max(0.15, nz)); const r = nz / z;
   ox = px - C - (px - C - ox) * r; oy = py - C - (py - C - oy) * r; z = nz;
   $('zm').value = z; clamp(); render(ctx, model);
 }
