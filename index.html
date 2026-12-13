@@ -351,8 +351,10 @@ $('next').addEventListener('click', () => go(model + 1));
 const minIn = $('min');
 function setMin(v) { minIn.value = v; ministry = v.toUpperCase().trim(); $('cnt').textContent = v.length + '/22'; draw(); }
 minIn.addEventListener('input', () => setMin(minIn.value));
-$('chips').innerHTML = ['ELENCO', 'CORAL', 'LOUVOR', 'DANÇA', 'MÍDIA', 'RECEPÇÃO', 'PRODUÇÃO'].map(t => `<button type="button">${t}</button>`).join('');
-$('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setMin(b.textContent); });
+$('chips').innerHTML = '<button type="button" data-name="1" style="background:var(--gold);color:#0b2414">Colocar meu nome</button>' + ['ELENCO', 'CORAL', 'LOUVOR', 'DANÇA', 'MÍDIA', 'RECEPÇÃO', 'PRODUÇÃO'].map(t => `<button type="button">${t}</button>`).join('');
+$('chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.name) { setMin(''); minIn.placeholder = 'Digite seu nome aqui'; minIn.focus(); return; }
+  setMin(b.textContent); });
 
 /* ---------- foto ---------- */
 const fileIn = $('file');
